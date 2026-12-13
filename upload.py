@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import yaml
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -75,6 +76,10 @@ def load_metadata(meta_path: Path) -> dict:
             f"(must be one of {sorted(VALID_PRIVACY_STATUSES)})"
         )
 
+    made_for_kids = data.get("made_for_kids", False)
+    if not isinstance(made_for_kids, bool):
+        raise FatalError(f"invalid made_for_kids: {made_for_kids!r} (must be true or false)")
+
     return {
         "video_path": video_path,
         "thumbnail_path": thumbnail_path,
@@ -83,6 +88,7 @@ def load_metadata(meta_path: Path) -> dict:
         "tags": data.get("tags", []),
         "category": str(data.get("category", DEFAULT_CATEGORY)),
         "privacy_status": privacy_status,
+        "made_for_kids": made_for_kids,
         "playlists": data.get("playlists") or [],
     }
 
@@ -96,9 +102,12 @@ def get_credentials() -> Credentials:
         return creds
 
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
-        return creds
+        try:
+            creds.refresh(Request())
+            TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
+            return creds
+        except RefreshError as e:
+            print(f"saved login no longer works ({e.args[0]}), signing in again...", file=sys.stderr)
 
     if not CLIENT_SECRET_PATH.is_file():
         raise FatalError(
@@ -141,6 +150,7 @@ def upload_video(youtube, meta: dict) -> str:
         },
         "status": {
             "privacyStatus": meta["privacy_status"],
+            "selfDeclaredMadeForKids": meta["made_for_kids"],
         },
     }
     media = MediaFileUpload(str(meta["video_path"]), resumable=False)

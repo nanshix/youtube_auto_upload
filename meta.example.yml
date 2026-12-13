@@ -10,6 +10,7 @@ tags:
   - tag2
 category: "22"             # YouTube category ID, defaults to 22 (People & Blogs)
 privacy_status: "private"  # public | unlisted | private
+made_for_kids: false       # true | false, defaults to false
 thumbnail: "./thumb.jpg"   # optional, resolved the same way as `video`
 playlists:                  # optional. Added to each of these playlists by
                             # name after upload; any that don't already
